@@ -1,26 +1,273 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
+/* ============================================================================
+   TradOS — Behavioral Risk Terminal Theme
+   ============================================================================
+   Design direction: Bloomberg Terminal meets behavioral psychology.
+   Dense, data-forward. Deep navy base with cyan brand accent.
+   The risk meter gradient is the signature element.
+   ============================================================================ */
+
+/* ── Google Fonts ── */
+
+
+/* ── Theme Tokens ── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Surface hierarchy */
+  --surface-0: #06080d;     /* deepest background */
+  --surface-1: #0c1017;     /* main panel bg */
+  --surface-2: #121820;     /* card / elevated */
+  --surface-3: #1a2230;     /* input bg / hover */
+  --surface-4: #232e3f;     /* active / pressed */
+
+  /* Borders */
+  --border-subtle: #1a2230;
+  --border-default: #232e3f;
+  --border-strong: #2d3a4d;
+
+  /* Text */
+  --text-primary: #e8edf5;
+  --text-secondary: #8b97ad;
+  --text-tertiary: #5a6577;
+  --text-muted: #3d4a5c;
+
+  /* Brand accent — cyan */
+  --accent: #00d4aa;
+  --accent-dim: #00d4aa33;
+  --accent-hover: #00e8bb;
+
+  /* Directional */
+  --buy-green: #22c55e;
+  --buy-green-dim: #22c55e20;
+  --sell-red: #ef4444;
+  --sell-red-dim: #ef444420;
+
+  /* Risk severity */
+  --risk-ok: #22c55e;
+  --risk-ok-dim: #22c55e15;
+  --risk-warn: #f59e0b;
+  --risk-warn-dim: #f59e0b15;
+  --risk-crit: #ef4444;
+  --risk-crit-dim: #ef444415;
+
+  /* Risk meter gradient stops */
+  --meter-start: #00d4aa;
+  --meter-mid: #f59e0b;
+  --meter-end: #ef4444;
+
+  /* Typography */
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ── Base ── */
+html {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-body);
+  background: var(--surface-0);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  height: 100vh;
+}
+
+/* ── Scrollbar styling (terminal aesthetic) ── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-default);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+/* ── Number rendering ── */
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Panel shared style ── */
+.terminal-panel {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.terminal-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+/* ── Input styling ── */
+.terminal-input {
+  background: var(--surface-3);
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 0.15s;
+  width: 100%;
+}
+.terminal-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-dim);
+}
+.terminal-input::placeholder {
+  color: var(--text-muted);
+}
+
+/* ── Button base ── */
+.terminal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: 1px solid transparent;
+}
+.terminal-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.terminal-btn-primary {
+  background: var(--accent);
+  color: var(--surface-0);
+}
+.terminal-btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.terminal-btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: var(--border-default);
+}
+.terminal-btn-ghost:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text-primary);
+}
+
+/* ── Risk badge pills ── */
+.risk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.risk-badge-ok {
+  background: var(--risk-ok-dim);
+  color: var(--risk-ok);
+  border: 1px solid #22c55e30;
+}
+.risk-badge-warn {
+  background: var(--risk-warn-dim);
+  color: var(--risk-warn);
+  border: 1px solid #f59e0b30;
+}
+.risk-badge-crit {
+  background: var(--risk-crit-dim);
+  color: var(--risk-crit);
+  border: 1px solid #ef444430;
+}
+
+/* ── Flag tag pills ── */
+.flag-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--surface-3);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
+}
+.flag-tag-high {
+  background: var(--risk-crit-dim);
+  color: var(--risk-crit);
+  border-color: #ef444430;
+}
+.flag-tag-mid {
+  background: var(--risk-warn-dim);
+  color: var(--risk-warn);
+  border-color: #f59e0b30;
+}
+
+/* ── Limit bar progress ── */
+.limit-bar-track {
+  height: 6px;
+  background: var(--surface-3);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.limit-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.4s ease, background-color 0.4s ease;
+}
+.limit-bar-green { background: var(--risk-ok); }
+.limit-bar-amber { background: var(--risk-warn); }
+.limit-bar-red   { background: var(--risk-crit); }
+
+/* ── Risk meter (radial gauge) ── */
+.risk-meter-ring {
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+              stroke 0.4s ease;
+}
+
+/* ── Pulse animation for CRIT state ── */
+@keyframes pulse-crit {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+.animate-pulse-crit {
+  animation: pulse-crit 1.5s ease-in-out infinite;
+}
+
+/* ── Chat message bubbles ── */
+.chat-msg-user {
+  background: var(--surface-3);
+  border-radius: 12px 12px 4px 12px;
+}
+.chat-msg-assistant {
+  background: var(--accent-dim);
+  border: 1px solid #00d4aa20;
+  border-radius: 12px 12px 12px 4px;
 }
