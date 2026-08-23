@@ -278,7 +278,7 @@ Built during the European Innovation Academy, London 2026.
 
 ## Author
 
-**Redhwan Ahmed Zisan** — Founder & CPO
+**Redhwan Ahmed Zisan** — Founder & CEO
 BSc (Hons) Applied Computing and Artificial Intelligence, University of Hertfordshire
 
 [LinkedIn](https://linkedin.com/in/zisan-ahmed-1ba058199) · [GitHub](https://github.com/TheAhmedEffect)
