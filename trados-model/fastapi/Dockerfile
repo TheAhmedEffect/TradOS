@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application code and model files
 COPY main.py .
-COPY model_v2.pkl .
+COPY trados_model_v2.pkl .
 COPY config_v2.json .
 
 # Railway uses PORT env var

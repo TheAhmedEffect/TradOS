@@ -69,7 +69,7 @@ PROP_LIMITS = {
 def load_model():
     global MODEL, CONFIG
 
-    model_path = os.environ.get("MODEL_PATH", "model_v2.pkl")
+    model_path = os.environ.get("MODEL_PATH", "trados_model_v2.pkl")
     config_path = os.environ.get("CONFIG_PATH", "config_v2.json")
 
     try:
