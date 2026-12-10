@@ -26,6 +26,15 @@ export async function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
+  // Supabase email-confirmation links redirect to the site root carrying a
+  // PKCE code. Route it to the callback so it can be exchanged for a session.
+  const code = request.nextUrl.searchParams.get("code");
+  if (code && pathname !== "/auth/callback") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    return NextResponse.redirect(url);
+  }
+
   // API routes authenticate themselves and must return JSON (401), not an
   // HTML redirect — redirecting them would break fetch() callers.
   if (pathname.startsWith("/api/")) {
