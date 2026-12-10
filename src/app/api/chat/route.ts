@@ -7,6 +7,27 @@
 import { streamText } from "ai";
 import { openai } from "@ai-sdk/openai";
 import type { RiskBadge } from "@/types";
+import { getSupabaseServerClient } from "@/lib/supabase/client";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+// ────────────────────────────────────────────────────────────────────────────
+// Guardrails
+// ────────────────────────────────────────────────────────────────────────────
+
+/** Requests permitted per user per window. */
+const CHAT_RATE_LIMIT = 20;
+const RATE_WINDOW_MS = 60_000;
+
+/** Caps on client-supplied conversation payloads. */
+const MAX_MESSAGES = 20;
+const MAX_TOTAL_CHARS = 24_000;
+
+/**
+ * Roles accepted from the client. "system" is deliberately excluded: the
+ * system prompt is constructed server-side, and accepting a client-supplied
+ * system message would allow the behavioral guardrails to be overridden.
+ */
+const ALLOWED_ROLES = new Set(["user", "assistant"]);
 
 // ────────────────────────────────────────────────────────────────────────────
 // Request Types
@@ -152,17 +173,88 @@ PROPOSED TRADE:
 // ────────────────────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
+  // ── 1. Authentication ────────────────────────────────────────────────────
+  let userId: string;
   try {
-    const body: ChatRequestBody = await req.json();
-    const { messages, riskContext, tradeContext } = body;
+    const supabase = await getSupabaseServerClient();
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    userId = data.user.id;
+  } catch (error) {
+    console.error("[TradOS /api/chat] Auth check failed:", error);
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-    if (!messages || !Array.isArray(messages)) {
-      return new Response(
-        JSON.stringify({ error: "messages array is required" }),
-        { status: 400, headers: { "Content-Type": "application/json" } }
+  // ── 2. Rate limit, scoped to the authenticated user ──────────────────────
+  const limit = checkRateLimit(
+    `chat:${userId}`,
+    CHAT_RATE_LIMIT,
+    RATE_WINDOW_MS
+  );
+  if (!limit.allowed) {
+    const retryAfter = Math.max(
+      1,
+      Math.ceil((limit.resetAt - Date.now()) / 1000)
+    );
+    return Response.json(
+      {
+        error:
+          "Rate limit exceeded. Please wait a moment before sending more messages.",
+      },
+      { status: 429, headers: { "Retry-After": String(retryAfter) } }
+    );
+  }
+
+  // ── 3. Parse and validate the payload ────────────────────────────────────
+  let body: ChatRequestBody;
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const { messages, riskContext, tradeContext } = body;
+
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return Response.json(
+      { error: "messages must be a non-empty array" },
+      { status: 400 }
+    );
+  }
+  if (messages.length > MAX_MESSAGES) {
+    return Response.json(
+      { error: `Conversation too long (maximum ${MAX_MESSAGES} messages)` },
+      { status: 400 }
+    );
+  }
+
+  let totalChars = 0;
+  for (const m of messages) {
+    if (!m || typeof m !== "object") {
+      return Response.json({ error: "Malformed message" }, { status: 400 });
+    }
+    if (!ALLOWED_ROLES.has(m.role)) {
+      return Response.json({ error: "Invalid message role" }, { status: 400 });
+    }
+    if (typeof m.content !== "string") {
+      return Response.json(
+        { error: "Message content must be a string" },
+        { status: 400 }
       );
     }
+    totalChars += m.content.length;
+  }
+  if (totalChars > MAX_TOTAL_CHARS) {
+    return Response.json(
+      { error: `Payload too large (maximum ${MAX_TOTAL_CHARS} characters)` },
+      { status: 400 }
+    );
+  }
 
+  // ── 4. Stream the coaching response ──────────────────────────────────────
+  try {
     const systemPrompt = buildSystemPrompt(riskContext, tradeContext);
 
     const result = streamText({
@@ -175,13 +267,14 @@ export async function POST(req: Request) {
       temperature: 0.7,
     });
 
-    // AI SDK v6: return a plain text stream. The client reads it as raw text.
+    // AI SDK v6: plain text stream. The client reads it as raw text.
     return result.toTextStreamResponse();
   } catch (error) {
-    console.error("[TradOS /api/chat] Error:", error);
-    return new Response(
-      JSON.stringify({ error: "Failed to process chat request" }),
-      { status: 500, headers: { "Content-Type": "application/json" } }
+    // Log detail server-side only; the client gets a generic message.
+    console.error("[TradOS /api/chat] Upstream error:", error);
+    return Response.json(
+      { error: "Failed to process chat request" },
+      { status: 500 }
     );
   }
 }

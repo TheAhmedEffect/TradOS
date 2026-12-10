@@ -1,17 +1,54 @@
 // ============================================================================
 // TradOS — Next.js Middleware
-// Refreshes Supabase auth session on every request
+// Refreshes the Supabase auth session and gates unauthenticated access.
 // ============================================================================
 
-import { type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseMiddlewareClient } from "@/lib/supabase/client";
+
+/** Paths reachable without a session. */
+const PUBLIC_PATHS = ["/login", "/auth"];
+
+function isPublic(pathname: string): boolean {
+  return PUBLIC_PATHS.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`)
+  );
+}
 
 export async function middleware(request: NextRequest) {
   const { client, response } = getSupabaseMiddlewareClient(request);
 
-  // Refresh the auth token — this is the primary job of the middleware.
-  // getUser() triggers a token refresh if the session is close to expiry.
-  await client.auth.getUser();
+  // Refreshes the token if it is close to expiry, and tells us who (if anyone)
+  // is signed in. The result is now enforced rather than discarded.
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+
+  const { pathname } = request.nextUrl;
+
+  // API routes authenticate themselves and must return JSON (401), not an
+  // HTML redirect — redirecting them would break fetch() callers.
+  if (pathname.startsWith("/api/")) {
+    return response;
+  }
+
+  // Unauthenticated request for a protected page -> send to login, remembering
+  // where they were headed.
+  if (!user && !isPublic(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "";
+    url.searchParams.set("next", pathname);
+    return NextResponse.redirect(url);
+  }
+
+  // Already signed in and visiting /login -> go to the terminal.
+  if (user && pathname === "/login") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   return response;
 }
