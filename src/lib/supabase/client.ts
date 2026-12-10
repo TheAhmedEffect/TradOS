@@ -1,9 +1,12 @@
 // ============================================================================
-// TradOS — Supabase Client Configuration
-// Browser (singleton) + Server (per-request) clients
+// TradOS — Supabase Server Clients  (SERVER ONLY)
+// Per-request server client + middleware client.
+//
+// Do NOT import this module from a Client Component: it imports next/headers,
+// which is server-only, and doing so pulls it into the browser bundle and
+// breaks the build. Client Components use @/lib/supabase/browser instead.
 // ============================================================================
 
-import { createBrowserClient } from "@supabase/ssr";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@/types";
@@ -19,19 +22,6 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   throw new Error(
     "Missing Supabase environment variables. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local"
   );
-}
-
-// ────────────────────────────────────────────────────────────────────────────
-// Browser Client (singleton — safe for client components)
-// ────────────────────────────────────────────────────────────────────────────
-
-let browserClient: ReturnType<typeof createBrowserClient<Database>> | null = null;
-
-export function getSupabaseBrowserClient() {
-  if (browserClient) return browserClient;
-
-  browserClient = createBrowserClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY);
-  return browserClient;
 }
 
 // ────────────────────────────────────────────────────────────────────────────
